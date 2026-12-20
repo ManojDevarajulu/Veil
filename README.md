@@ -1,32 +1,43 @@
-**Measured on 200 made-up notes in held-back layouts (AMD Ryzen 5 5600H laptop, CPU only): 90.1% of planted identifiers caught, but 79.0% of notes still leaked at least one (US identifier kinds: 91.3% and 69.5%). Real notes will likely do worse.**
+# Veil
 
-# Veil: clinical note de-identification
+Local-first clinical note de-identification workbench that combines pattern rules with a local clinical NER model and gates export on human review.
 
-Removes patient identifiers from English clinical notes on your own machine, and sends doubtful items to a person before anything is exported.
+Everything runs on `127.0.0.1` after a one-time model download: no note text leaves the machine, nothing is persisted or logged, and uncertain spans are held for a reviewer before copy or download unlocks.
 
-This tool supports de-identification. Using it does not make an organisation compliant with HIPAA or GDPR, and its output must not be treated as safe to share without reading it.
+> [!NOTE]
+> Veil supports de-identification workflows. Using it does not make an organisation compliant with HIPAA or GDPR, and its output must not be treated as safe to share without reading it first.
 
 ## What it does
 
-1. Paste a note and pick a rule set: **US (HIPAA Safe Harbor)** or **EU (GDPR)**.
-2. See the original beside the safe copy, with doubtful items listed.
-3. Remove or keep each doubtful item, and mark anything that was missed. With the keyboard: J and K move, R removes, I keeps, N jumps to the next open item, M marks the selected text.
-4. Copy or download the output, plus an audit file with hashes, positions and decisions but no note text. All of these are blocked while any doubtful item is undecided.
+1. Paste an English clinical note (up to 100,000 characters) and pick a rule set: **US (HIPAA Safe Harbor)** or **EU (GDPR)**.
+2. Inspect inline category highlights beside the review queue.
+3. Accept (**Remove**, `R`) or reject (**Keep**, `I`) every flagged item, or select missed text and **Mark** (`M`) it manually. Keyboard navigation: `J` / `K` to move, `N` for next undecided item.
+4. Copy the safe text or download `.txt` + a metadata-only `veil-audit.json` (hashes, offsets, and decisions — no note text). Export stays blocked (`409 Conflict`) until every doubtful item has a decision.
 
 ![Annotated note and review gate in US Safe Harbor mode](docs/screenshots/review-us.png)
 
 ![Unlocked de-identified output in EU GDPR mode](docs/screenshots/output-eu.png)
 
-Two detectors, "rules" and "model", look at the note. Anything either one finds is covered. An item goes to review when only the model found it with a score under 0.80, when the two disagree on its kind, or when a number of 5 or more digits matched nothing.
+## Architecture and privacy design
+
+- **Dual detection (`veil/rules.py`, `veil/model.py`, `veil/combine.py`):** Merges overlapping spans from pattern/NER rules and a local `OpenMed-PII-ClinicalE5-Small-33M-v1` model. Spans go to human review when only the model found them with score `< 0.80`, when rules and model disagree on category, or when a digit sequence of `5` or more digits matches neither detector.
+- **Jurisdiction rewrite rules (`veil/policy.py`, `veil/service.py`):** Applies US Safe Harbor or EU GDPR transformations and enforces the review gate in `Pipeline.export` so client tampering cannot bypass undecided items.
+- **Hardened local web app (`veil/app.py`, `frontend/`):** Binds only to `127.0.0.1:8000` with offline HuggingFace/Transformers flags enabled, `access_log=False`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and strict CSP (`script-src 'self'; frame-ancestors 'none'`). A Vite build plugin (`frontend/plugins/hardenBundle.ts`) strips raw-HTML sinks and literal external URLs from the compiled React bundle, and `frontend/src/lib/offsets.ts` aligns Python Unicode code-point indices with browser UTF-16 selections.
+
+### Endpoints
+
+- `GET /api/health` — reports whether rules and the cached local model are ready.
+- `POST /api/redact` — detects identifiers and generates an initial preview under the selected profile (`us` or `eu`).
+- `POST /api/export` — verifies decisions for all review items, applies reviewer-added spans, and returns the final redacted output.
 
 | Rule set | What changes | Label on the output |
 |---|---|---|
 | US | Names, organisations, places smaller than a state, all ZIP codes, contact details and ID numbers are replaced. Dates keep only the year. Ages over 89 become "90+". | "Safe Harbor identifiers removed where detected" |
 | EU | All of the above, plus occupation and race, religion, sexuality and political views. Ages become 10-year bands. Repeated people get numbered tags within one note. No key is saved. | "De-identified, still treat as personal data" |
 
-The server listens on 127.0.0.1 only, stores nothing, and does not log note text. After the one-time model download it works without a network.
-
 ## Results
+
+> Measured on 200 made-up notes in held-back layouts (AMD Ryzen 5 5600H laptop, CPU only): 90.1% of planted identifiers caught, but 79.0% of notes still leaked at least one (US identifier kinds: 91.3% and 69.5%). Real notes will likely do worse.
 
 Made-up notes with identifiers planted at known positions, from a fixed seed. The held-back layouts were used only for this score.
 
