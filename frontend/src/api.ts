@@ -1,4 +1,7 @@
 import type { AddedSpan, Decisions, Finding, Profile } from "./types.ts";
+import { demoExport, demoRedact } from "./lib/demo.ts";
+
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
 
 export interface RedactReply {
   findings: Finding[];
@@ -38,14 +41,23 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   }
 }
 
-export const redact = (text: string, profile: Profile) => post<RedactReply>("/api/redact", { text, profile });
+export const redact = async (text: string, profile: Profile): Promise<RedactReply> =>
+  DEMO_MODE ? demoRedact(text, profile) : post<RedactReply>("/api/redact", { text, profile });
 
-export const exportNote = (text: string, profile: Profile, decisions: Decisions, added: AddedSpan[]) =>
-  post<ExportReply>("/api/export", { text, profile, decisions, added });
+export const exportNote = async (
+  text: string,
+  profile: Profile,
+  decisions: Decisions,
+  added: AddedSpan[],
+): Promise<ExportReply> => {
+  if (DEMO_MODE) return demoExport(text, profile, decisions, added);
+  return post<ExportReply>("/api/export", { text, profile, decisions, added });
+};
 
-export type Health = "checking" | "ready" | "no-model" | "unreachable";
+export type Health = "checking" | "ready" | "no-model" | "unreachable" | "demo";
 
 export async function health(): Promise<Health> {
+  if (DEMO_MODE) return "demo";
   try {
     const res = await fetch("/api/health");
     if (!res.ok) return "unreachable";
