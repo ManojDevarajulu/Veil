@@ -2,6 +2,8 @@
 
 **Clinical NLP · PHI/PII De-identification · Hybrid Rule + Local NER Ensemble · Human-in-the-Loop Review Gate · FastAPI · React + TypeScript**
 
+**[Live Browser Demo](https://manojdevarajulu.github.io/Veil/)** *(rules-only preview in your browser with synthetic data; run locally below for the full Presidio + spaCy + clinical NER ensemble)*
+
 Veil removes direct and contextual patient identifiers from English clinical notes **100% locally on your machine**. It pairs deterministic pattern rules (Presidio + spaCy) with a local clinical transformer NER model (`OpenMed-PII-ClinicalE5-Small-33M-v1`), merges overlapping spans through an uncertainty combiner, applies **US (HIPAA Safe Harbor)** or **EU (GDPR)** rewrite rules, and blocks export until a human reviewer resolves every doubtful finding.
 
 > [!NOTE]

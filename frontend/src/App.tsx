@@ -15,6 +15,7 @@ type Tab = "note" | "output";
 const HEALTH_TEXT: Record<Health, string> = {
   checking: "Checking detectors",
   ready: "Rules + local model",
+  demo: "Browser preview · rules only",
   "no-model": "Local model missing: checks will fail",
   unreachable: "Local server not reachable",
 };
