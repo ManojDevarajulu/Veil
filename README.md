@@ -53,6 +53,28 @@ Evaluated on a synthetic clinical note benchmark (`evals/`) comparing regex base
 - On development layouts (`200` notes), the combined pipeline achieved **97.1% overall recall** (`97.7%` US kinds) and **96.7% precision**.
 - Across held-back layouts, the combiner escalated **3.21 review items per note** to the human gate (`make eval` replays recorded predictions deterministically without downloading the model; run `python -m evals.run --record` after model updates). Synthetic templates are cleaner than real clinical free text, so sparse formats (such as device serials, vehicle plates, and bare surnames without titles) still rely on the reviewer gate.
 
+## MCP Server & Reply Restoration
+
+Veil ships a zero-dependency `stdio` MCP server (`veil/mcp_server.py`, JSON-RPC 2.0) and an in-browser **Restore AI reply** panel in the Output tab so teams can redact before sending to an LLM and restore tokens locally without leaving the machine:
+
+- **`veil_detect`** — detect PHI/PII spans with offsets, categories, sources, and `needs_review` flags.
+- **`veil_redact`** — fail-closed reversible redaction returning `redacted_text`, local `token_map` (`[NAME_1]`, `[MRN_1]`, ...), `sha256`, and `counts_by_category`. Set `strict_review: true` to block output whenever ambiguous spans require human review; any detector exception fails closed without leaking raw text.
+- **`veil_restore`** — single-pass, byte-exact restoration of placeholders from `token_map` (longest-token-first, so `[NAME_10]` never collides with `[NAME_1]`).
+- **`veil_audit`** — PHI-free audit summary (SHA-256 digest, character count, and counts by category only).
+
+```json
+{
+  "mcpServers": {
+    "veil": {
+      "command": "python",
+      "args": ["-m", "veil.mcp_server"]
+    }
+  }
+}
+```
+
+See [SECURITY.md](SECURITY.md) for the data-handling boundary and limitations.
+
 ## Run Locally
 
 Needs Python 3.13 and [uv](https://docs.astral.sh/uv/). Installing dependencies and caching the ~130 MB model are the only steps that use the network:
