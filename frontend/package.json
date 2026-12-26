@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
-    "test": "node --test src/lib/offsets.test.ts"
+    "test": "node --test src/lib/offsets.test.ts src/lib/reidentify.test.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

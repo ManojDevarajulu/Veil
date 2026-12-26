@@ -4,6 +4,7 @@ import type { AddedSpan, Analysis, Choice, Decisions, Profile } from "./types.ts
 import { segments, selectionRange, toCodePoints } from "./lib/offsets.ts";
 import { CATEGORIES } from "./lib/categories.ts";
 import { auditRecord, download } from "./lib/download.ts";
+import { buildReversible, restoreReply } from "./lib/reidentify.ts";
 import { SAMPLE } from "./lib/sample.ts";
 import { NoteView } from "./components/NoteView.tsx";
 import { FindingsRail } from "./components/FindingsRail.tsx";
@@ -37,6 +38,7 @@ export function App() {
   const [exported, setExported] = useState<{ decisions: Decisions; added: AddedSpan[]; reply: ExportReply } | null>(null);
   const [exportError, setExportError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [replyDraft, setReplyDraft] = useState("");
   // Only the reply to the latest request may change what is on screen.
   const runSeq = useRef(0);
   const refreshSeq = useRef(0);
@@ -54,6 +56,21 @@ export function App() {
   const current = exported && exported.decisions === decisions && exported.added === added ? exported.reply : null;
   // The text that may leave the app: null until every review item is decided.
   const final = analysis === null || left > 0 ? null : needsExport ? (current?.output ?? null) : analysis.output;
+  const reversible = useMemo(() => {
+    if (!analysis || left > 0) return null;
+    const kept = analysis.findings.filter((f) => !(f.needs_review && decisions[f.id] === "keep"));
+    const merged = [...kept];
+    added.forEach((span, idx) => {
+      if (!merged.some((f) => span.start < f.end && f.start < span.end)) {
+        merged.push({ ...span, id: `added-${idx}`, needs_review: false, reason: "manual" });
+      }
+    });
+    return buildReversible(analysis.text, merged);
+  }, [analysis, left, decisions, added]);
+  const restored = useMemo(
+    () => (reversible ? restoreReply(replyDraft, reversible.tokenMap) : { restored: "", replacedCount: 0 }),
+    [reversible, replyDraft],
+  );
 
   useEffect(() => {
     const seq = ++refreshSeq.current;
@@ -85,6 +102,7 @@ export function App() {
     setActiveId(null);
     setExported(null);
     setExportError("");
+    setReplyDraft("");
     setBusy(false);
     setTab("note");
   }
@@ -323,9 +341,42 @@ export function App() {
                     onPick={setActiveId}
                   />
                 ) : (
-                  <pre className="note" tabIndex={0} aria-label="De-identified output">
-                    {final ?? analysis.output}
-                  </pre>
+                  <>
+                    <pre className="note" tabIndex={0} aria-label="De-identified output">
+                      {final ?? analysis.output}
+                    </pre>
+                    {reversible && (
+                      <section className="reidentify-panel" aria-label="Restore AI reply">
+                        <div className="reidentify-head">
+                          <strong>Reversible tokens &amp; reply restore (stays in memory)</strong>
+                          <button
+                            type="button"
+                            onClick={() => void navigator.clipboard.writeText(reversible.redacted)}
+                          >
+                            Copy tokenized copy
+                          </button>
+                        </div>
+                        <textarea
+                          className="reidentify-input"
+                          rows={4}
+                          value={replyDraft}
+                          onChange={(e) => setReplyDraft(e.target.value)}
+                          placeholder="Paste an AI reply containing tokens like [NAME_1], [ID_1], [PHONE_1] to restore original values locally…"
+                        />
+                        {replyDraft && (
+                          <div className="reidentify-out">
+                            <span className="count">
+                              Restored {restored.replacedCount} token{restored.replacedCount === 1 ? "" : "s"} locally
+                              (never sent anywhere).
+                            </span>
+                            <pre className="note" aria-label="Restored reply">
+                              {restored.restored}
+                            </pre>
+                          </div>
+                        )}
+                      </section>
+                    )}
+                  </>
                 )}
               </div>
 

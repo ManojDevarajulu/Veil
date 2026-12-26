@@ -172,3 +172,29 @@ footer { padding: 12px 0 16px; font-size: 0.8rem; color: var(--muted); }
   .marker { margin-left: 0; }
   button, select { min-height: 40px; }
 }
+
+.reidentify-panel {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+.reidentify-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+}
+.reidentify-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  padding: 0.5rem;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 6px;
+}
+.reidentify-out {
+  margin-top: 0.5rem;
+}
